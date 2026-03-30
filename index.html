@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>IS-RSA Searchlight Cluster Viewer</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #0d1117; color: #e6edf3; font-family: -apple-system, sans-serif; display: flex; height: 100vh; overflow: hidden; }
+
+/* Left sidebar */
+#sidebar { width: 240px; min-width: 240px; background: #161b22; border-right: 1px solid #30363d;
+  padding: 10px; overflow-y: auto; font-size: 12px; text-align: left; }
+#sidebar h3 { font-size: 13px; color: #58a6ff; margin: 0 0 6px; border-bottom: 1px solid #30363d; padding-bottom: 4px; }
+#sidebar .wai-section { margin-bottom: 10px; }
+#sidebar .wai-label { color: #8b949e; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 2px; }
+#sidebar .wai-value { color: #e6edf3; font-size: 13px; font-weight: 600; margin-bottom: 4px; word-wrap: break-word; }
+#sidebar .wai-coord { font-family: 'SF Mono', monospace; font-size: 14px; color: #f0883e; font-weight: 700; margin-bottom: 6px; }
+#sidebar .wai-coord span { color: #8b949e; font-weight: 400; font-size: 11px; }
+#sidebar .wai-near { color: #7ee787; font-size: 12px; }
+#sidebar .wai-stat { display: flex; justify-content: space-between; margin: 2px 0; }
+#sidebar .wai-stat .lbl { color: #8b949e; }
+#sidebar .wai-stat .rho { color: #58a6ff; font-weight: 700; }
+#sidebar .wai-stat .p { color: #f0883e; }
+#sidebar .in-cluster { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: 600;
+  background: #1f6feb33; color: #58a6ff; border: 1px solid #1f6feb; margin-bottom: 6px; }
+#sidebar .not-cluster { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 10px;
+  background: #21262d; color: #484f58; margin-bottom: 6px; }
+
+/* Main content */
+#main { flex: 1; overflow-y: auto; text-align: center; padding-bottom: 10px; }
+.header { padding: 8px 16px 4px; }
+h1 { font-size: 20px; margin: 4px 0; }
+.section-tag { display: inline-block; padding: 2px 10px; border-radius: 10px; font-weight: 700; font-size: 12px;
+  border: 1px solid; margin-bottom: 4px; }
+.meta { font-size: 12px; color: #8b949e; margin: 2px 0; }
+.stats { display: flex; justify-content: center; gap: 12px; margin: 4px 0; }
+.stat-box { padding: 6px 12px; background: #161b22; border: 1px solid #30363d; border-radius: 6px; min-width: 120px; }
+.stat-box .label { color: #8b949e; font-size: 10px; margin-bottom: 1px; }
+.stat-box .val { font-size: 16px; font-weight: 700; }
+.stat-box.primary { border-color: #1f6feb; border-width: 2px; background: #1f6feb0a; }
+.stat-box.secondary { border-color: #30363d; opacity: 0.75; }
+.primary-tag { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 9px; font-weight: 700;
+  background: #1f6feb33; color: #58a6ff; border: 1px solid #1f6feb; margin-bottom: 3px; text-transform: uppercase; letter-spacing: 0.5px; }
+.secondary-tag { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 9px; font-weight: 600;
+  background: #21262d; color: #8b949e; margin-bottom: 3px; text-transform: uppercase; letter-spacing: 0.5px; }
+.row-label { font-size: 12px; font-weight: 600; color: #8b949e; margin: 3px 0 1px; }
+.view-row { display: flex; justify-content: center; gap: 3px; }
+.view-box { cursor: pointer; }
+.view-box canvas { border: 1px solid #30363d; border-radius: 3px; display: block; }
+.view-label { color: #484f58; font-size: 9px; }
+.hint { color: #484f58; font-size: 10px; }
+.sep { border: none; border-top: 1px solid #21262d; margin: 3px 0; }
+
+/* Navigation top bar */
+#nav-wrapper { background: #161b22; border-bottom: 1px solid #30363d; display: flex; justify-content: center;
+  align-items: center; gap: 10px; padding: 6px 12px; flex-wrap: wrap; }
+.section-tabs { display: flex; align-items: center; gap: 6px; }
+.section-tabs button { padding: 3px 10px; font-size: 11px; border-radius: 12px; border: 1px solid #30363d;
+  background: #21262d; color: #8b949e; cursor: pointer; font-weight: 600; }
+.section-tabs button:hover { background: #30363d; }
+.section-tabs button.active { border-width: 2px; font-weight: 700; }
+.nav-sep { color: #30363d; margin: 0 2px; }
+.cluster-nav { display: flex; align-items: center; gap: 6px; }
+.cluster-nav button { padding: 3px 12px; border-radius: 6px; border: 1px solid #30363d; background: #21262d;
+  color: #e6edf3; cursor: pointer; font-size: 12px; font-weight: 600; }
+.cluster-nav button:hover { background: #30363d; }
+.cluster-nav button:disabled { opacity: 0.3; cursor: default; }
+.nav-counter { font-size: 12px; color: #8b949e; }
+#index-toggle { padding: 3px 10px; border-radius: 6px; border: 1px solid #30363d; background: #21262d;
+  color: #7ee787; cursor: pointer; font-size: 11px; font-weight: 600; }
+#index-toggle:hover { background: #30363d; }
+
+/* Right drawer — cluster index */
+#right-drawer { position: fixed; top: 0; right: 0; width: 280px; height: 100vh; background: #161b22;
+  border-left: 1px solid #30363d; z-index: 100; transform: translateX(100%); transition: transform 0.2s ease;
+  display: flex; flex-direction: column; }
+#right-drawer.open { transform: translateX(0); }
+#drawer-header { padding: 10px 12px 6px; border-bottom: 1px solid #30363d; display: flex;
+  justify-content: space-between; align-items: center; }
+#drawer-header h3 { font-size: 13px; color: #58a6ff; margin: 0; }
+#drawer-close { background: none; border: none; color: #8b949e; cursor: pointer; font-size: 18px; padding: 0 4px; }
+#drawer-close:hover { color: #e6edf3; }
+#cluster-index { flex: 1; overflow-y: auto; padding: 6px 0; }
+.cidx-item { display: flex; align-items: center; justify-content: space-between; padding: 6px 12px;
+  cursor: pointer; border-left: 3px solid transparent; transition: background 0.1s; }
+.cidx-item:hover { background: #21262d; }
+.cidx-item.active { background: #1f6feb11; border-left-color: #1f6feb; }
+.cidx-item .cidx-num { color: #484f58; font-size: 11px; min-width: 22px; }
+.cidx-item .cidx-name { color: #e6edf3; font-size: 12px; font-weight: 500; flex: 1; margin: 0 6px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cidx-item .cidx-vox { color: #8b949e; font-size: 11px; font-family: 'SF Mono', monospace; white-space: nowrap; }
+.cidx-item .cidx-rho { color: #58a6ff; font-size: 10px; font-family: 'SF Mono', monospace; white-space: nowrap; margin-left: 4px; }
+</style>
+</head><body>
+
+<!-- Left sidebar: whereami -->
+<div id="sidebar">
+  <h3>Where Am I</h3>
+  <div class="wai-section">
+    <div class="wai-label">Current Position</div>
+    <div class="wai-coord" id="wai-mni">
+      <span>x</span> 0 &nbsp; <span>y</span> 0 &nbsp; <span>z</span> 0
+    </div>
+    <div id="wai-cluster-badge" class="not-cluster">NOT IN CLUSTER</div>
+  </div>
+  <div class="wai-section">
+    <div class="wai-label">Region</div>
+    <div class="wai-value" id="wai-region" style="font-size:14px;">—</div>
+  </div>
+  <div class="wai-section">
+    <div class="wai-label">Nearby</div>
+    <div id="wai-nearby" style="font-size:12px;"></div>
+  </div>
+  <hr style="border:none;border-top:1px solid #30363d;margin:8px 0;">
+  <div class="wai-section">
+    <div class="wai-label">Mean Feedback</div>
+    <div class="wai-stat"><span class="lbl">Mantel &rho;</span><span class="rho" id="wai-rm">—</span></div>
+    <div class="wai-stat"><span class="lbl">p-value</span><span class="p" id="wai-pm">—</span></div>
+  </div>
+  <div class="wai-section">
+    <div class="wai-label">Nice Feedback</div>
+    <div class="wai-stat"><span class="lbl">Mantel &rho;</span><span class="rho" id="wai-rn">—</span></div>
+    <div class="wai-stat"><span class="lbl">p-value</span><span class="p" id="wai-pn">—</span></div>
+  </div>
+</div>
+
+<!-- Right drawer — cluster index -->
+<div id="right-drawer">
+  <div id="drawer-header">
+    <h3 id="drawer-title">Clusters</h3>
+    <button id="drawer-close" onclick="toggleDrawer()">&times;</button>
+  </div>
+  <div id="cluster-index"></div>
+</div>
+
+<!-- Main content -->
+<div id="main">
+<div id="nav-wrapper">
+  <div class="section-tabs" id="section-tabs"></div>
+  <span class="nav-sep">|</span>
+  <div class="cluster-nav" id="cluster-nav"></div>
+  <span class="nav-sep">|</span>
+  <button id="index-toggle" onclick="toggleDrawer()">&#9776; Clusters</button>
+</div>
+<div id="cluster-content"></div>
+</div>
+
+<script>
+const PAD=10, NX=84, NY=96, NZ=84, PX_=250;
+const AFF=[[3.0, -0.0, -0.0, -94.5], [-0.0, 3.0, -0.0, -130.5], [0.0, 0.0, 3.0, -76.5], [0.0, 0.0, 0.0, 1.0]];
+const CLUSTERS = [];
+</script>
+<script src="section_0.js"></script>
+<script src="section_1.js"></script>
+<script src="section_2.js"></script>
+<script src="section_3.js"></script>
+
+<script>
+const SECTIONS=["Mean Feedback: Idiosyncrasy", "Mean Feedback: Convergence", "Nice Feedback: Idiosyncrasy", "Nice Feedback: Convergence"];
+const SEC_COLORS={"Mean Feedback: Idiosyncrasy": ["#58a6ff", "#1f6feb"], "Mean Feedback: Convergence": ["#f97583", "#da3633"], "Nice Feedback: Idiosyncrasy": ["#58a6ff", "#1f6feb"], "Nice Feedback: Convergence": ["#f97583", "#da3633"]};
+
+const SEC_CLUSTERS={};
+SECTIONS.forEach(s=>SEC_CLUSTERS[s]=[]);
+CLUSTERS.forEach((c,i)=>SEC_CLUSTERS[c.section].push(i));
+
+let currentIdx=0;
+let zoomed=false;
+let cx,cy,cz;
+
+function ijk2mni(i,j,k) {
+  const oi=i-PAD, oj=j-PAD, ok=k-PAD;
+  return [AFF[0][0]*oi+AFF[0][3], AFF[1][1]*oj+AFF[1][3], AFF[2][2]*ok+AFF[2][3]];
+}
+
+function getViewDims(view) {
+  if(view==='axial') return {dh:NY, dw:NX};
+  if(view==='sagittal') return {dh:NZ, dw:NY};
+  return {dh:NZ, dw:NX};
+}
+
+function getImgBounds(dh,dw) {
+  const s=Math.min(PX_/dw, PX_/dh);
+  const iw=dw*s, ih=dh*s;
+  return {x0:(PX_-iw)/2, y0:(PX_-ih)/2, iw, ih};
+}
+
+function pixelToVoxel(view, px, py, sliceIdx) {
+  const cl=CLUSTERS[currentIdx];
+  if(zoomed) {
+    let dR0,dR1,dC0,dC1;
+    if(view==='axial')    {dC0=cl.zoom_x0;dC1=cl.zoom_x1;dR0=NY-1-cl.zoom_y1;dR1=NY-1-cl.zoom_y0;}
+    else if(view==='sagittal'){dC0=cl.zoom_y0;dC1=cl.zoom_y1;dR0=NZ-1-cl.zoom_z1;dR1=NZ-1-cl.zoom_z0;}
+    else               {dC0=cl.zoom_x0;dC1=cl.zoom_x1;dR0=NZ-1-cl.zoom_z1;dR1=NZ-1-cl.zoom_z0;}
+    const nCols=dC1-dC0+1, nRows=dR1-dR0+1;
+    const col=dC0+(px/PX_)*nCols, row=dR0+(py/PX_)*nRows;
+    if(col<dC0||col>dC1||row<dR0||row>dR1) return null;
+    const c=Math.floor(col), r=Math.floor(row);
+    if(view==='axial') return [c, NY-1-r, sliceIdx];
+    if(view==='sagittal') return [sliceIdx, c, NZ-1-r];
+    return [c, sliceIdx, NZ-1-r];
+  } else {
+    const vd=getViewDims(view), b=getImgBounds(vd.dh,vd.dw);
+    const col=(px-b.x0)/(b.iw/vd.dw), row=(py-b.y0)/(b.ih/vd.dh);
+    if(col<0||col>=vd.dw||row<0||row>=vd.dh) return null;
+    const c=Math.floor(col), r=Math.floor(row);
+    if(view==='axial') return [c, NY-1-r, sliceIdx];
+    if(view==='sagittal') return [sliceIdx, c, NZ-1-r];
+    return [c, sliceIdx, NZ-1-r];
+  }
+}
+
+const imgCache={};
+function loadImg(src) {
+  if(imgCache[src]) return Promise.resolve(imgCache[src]);
+  return new Promise(res=>{const img=new Image();img.onload=()=>{imgCache[src]=img;res(img);};img.src=src;});
+}
+
+async function updateViews() {
+  const cl=CLUSTERS[currentIdx];
+  const views=['axial','sagittal','coronal'];
+  const si={axial:cz, sagittal:cx, coronal:cy};
+  for(const fb of ['nice','mean']) {
+    for(const v of views) {
+      const idx=si[v], src=cl.S[fb]?.[v]?.[idx];
+      if(!src) continue;
+      const canvas=document.querySelector('#'+fb+'-'+v+' canvas');
+      if(!canvas) continue;
+      const ctx=canvas.getContext('2d');
+      const img=await loadImg(src);
+      ctx.clearRect(0,0,PX_,PX_);
+
+      const vd=getViewDims(v), b=getImgBounds(vd.dh,vd.dw);
+
+      if(zoomed) {
+        let dR0,dR1,dC0,dC1;
+        if(v==='axial')    {dC0=cl.zoom_x0;dC1=cl.zoom_x1;dR0=NY-1-cl.zoom_y1;dR1=NY-1-cl.zoom_y0;}
+        else if(v==='sagittal'){dC0=cl.zoom_y0;dC1=cl.zoom_y1;dR0=NZ-1-cl.zoom_z1;dR1=NZ-1-cl.zoom_z0;}
+        else               {dC0=cl.zoom_x0;dC1=cl.zoom_x1;dR0=NZ-1-cl.zoom_z1;dR1=NZ-1-cl.zoom_z0;}
+        const pxPerCol=b.iw/vd.dw, pxPerRow=b.ih/vd.dh;
+        const sx=b.x0+dC0*pxPerCol, sy=b.y0+dR0*pxPerRow;
+        const sw=(dC1-dC0+1)*pxPerCol, sh=(dR1-dR0+1)*pxPerRow;
+        ctx.drawImage(img, sx,sy,sw,sh, 0,0,PX_,PX_);
+      } else {
+        ctx.drawImage(img,0,0,PX_,PX_);
+      }
+
+      // Crosshair
+      let cr,cc;
+      if(v==='axial'){cc=cx;cr=NY-1-cy;}
+      else if(v==='sagittal'){cc=cy;cr=NZ-1-cz;}
+      else{cc=cx;cr=NZ-1-cz;}
+
+      if(zoomed) {
+        let dR0,dC0,dC1,dR1;
+        if(v==='axial')    {dC0=cl.zoom_x0;dC1=cl.zoom_x1;dR0=NY-1-cl.zoom_y1;dR1=NY-1-cl.zoom_y0;}
+        else if(v==='sagittal'){dC0=cl.zoom_y0;dC1=cl.zoom_y1;dR0=NZ-1-cl.zoom_z1;dR1=NZ-1-cl.zoom_z0;}
+        else               {dC0=cl.zoom_x0;dC1=cl.zoom_x1;dR0=NZ-1-cl.zoom_z1;dR1=NZ-1-cl.zoom_z0;}
+        const scaleX=PX_/((dC1-dC0+1)), scaleY=PX_/((dR1-dR0+1));
+        const cpx=(cc-dC0+0.5)*scaleX, cpy=(cr-dR0+0.5)*scaleY;
+        ctx.strokeStyle='rgba(0,255,0,0.5)';ctx.lineWidth=1;
+        ctx.beginPath();ctx.moveTo(cpx,0);ctx.lineTo(cpx,PX_);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(0,cpy);ctx.lineTo(PX_,cpy);ctx.stroke();
+      } else {
+        const cpx=b.x0+(cc+0.5)*(b.iw/vd.dw), cpy=b.y0+(cr+0.5)*(b.ih/vd.dh);
+        ctx.strokeStyle='rgba(0,255,0,0.4)';ctx.lineWidth=1;
+        ctx.beginPath();ctx.moveTo(cpx,0);ctx.lineTo(cpx,PX_);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(0,cpy);ctx.lineTo(PX_,cpy);ctx.stroke();
+      }
+      document.getElementById('lbl-'+fb+'-'+v).textContent=
+        v[0].toUpperCase()+v.slice(1)+' ('+(v==='axial'?'z='+idx:v==='sagittal'?'x='+idx:'y='+idx)+')';
+    }
+  }
+
+  // Update sidebar
+  const mni=ijk2mni(cx,cy,cz);
+  document.getElementById('wai-mni').innerHTML=
+    '<span>x</span> '+mni[0].toFixed(1)+' &nbsp;<span>y</span> '+mni[1].toFixed(1)+' &nbsp;<span>z</span> '+mni[2].toFixed(1);
+
+  const key=cx+','+cy+','+cz;
+  const v=cl.VI[key]||{};
+  const inCluster=cl.CV.has(key);
+
+  const badge=document.getElementById('wai-cluster-badge');
+  if(inCluster){badge.className='in-cluster';badge.textContent='IN CLUSTER';}
+  else{badge.className='not-cluster';badge.textContent='NOT IN CLUSTER';}
+
+  document.getElementById('wai-region').textContent=v.r||'—';
+
+  const nearEl=document.getElementById('wai-nearby');
+  if(v.nb && v.nb.length>0){
+    nearEl.innerHTML=v.nb.map(n=>
+      '<div style="margin:2px 0;color:#7ee787;">Within <b>'+n[1].toFixed(0)+'mm</b> of '+n[0]+'</div>'
+    ).join('');
+  } else {
+    nearEl.innerHTML='<div style="color:#484f58;">No nearby atlas regions</div>';
+  }
+
+  document.getElementById('wai-rm').textContent=(v.rm!==undefined)?v.rm.toFixed(4):'—';
+  document.getElementById('wai-pm').textContent=(v.pm!==undefined)?v.pm.toFixed(4):'—';
+  document.getElementById('wai-rn').textContent=(v.rn!==undefined)?v.rn.toFixed(4):'—';
+  document.getElementById('wai-pn').textContent=(v.pn!==undefined)?v.pn.toFixed(4):'—';
+}
+
+let drawerOpen=false;
+function toggleDrawer() {
+  drawerOpen=!drawerOpen;
+  document.getElementById('right-drawer').classList.toggle('open', drawerOpen);
+  const btn=document.getElementById('index-toggle');
+  btn.textContent=drawerOpen?'\u2715 Close':'\u2630 Clusters';
+}
+
+function buildNav() {
+  const cl=CLUSTERS[currentIdx];
+  const secClusters=SEC_CLUSTERS[cl.section];
+  const posInSec=secClusters.indexOf(currentIdx)+1;
+
+  // Section tabs
+  const tabs=document.getElementById('section-tabs');
+  let tabsHtml='';
+  SECTIONS.forEach(s=>{
+    const count=SEC_CLUSTERS[s].length;
+    if(count===0) return;
+    const cols=SEC_COLORS[s]||['#58a6ff','#1f6feb'];
+    const active=s===cl.section;
+    const style=active?
+      'background:'+cols[0]+'22;color:'+cols[0]+';border-color:'+cols[1]+';border-width:2px':
+      '';
+    tabsHtml+='<button class="'+(active?'active':'')+'" style="'+style+'" onclick="goSection(\''+s+'\')">'+
+      s.replace('Feedback: ','')+' ('+count+')</button>';
+  });
+  tabs.innerHTML=tabsHtml;
+
+  // Prev/next
+  const nav=document.getElementById('cluster-nav');
+  let navHtml='';
+  navHtml+='<button onclick="prevCluster()"'+(posInSec<=1?' disabled':'')+'>&#9664; Prev</button>';
+  navHtml+='<span class="nav-counter">Cluster '+posInSec+' / '+secClusters.length+'</span>';
+  navHtml+='<button onclick="nextCluster()"'+(posInSec>=secClusters.length?' disabled':'')+'>Next &#9654;</button>';
+  nav.innerHTML=navHtml;
+
+  // Drawer title
+  document.getElementById('drawer-title').textContent=cl.section.replace('Feedback: ','')+ ' ('+secClusters.length+')';
+
+  // Drawer cluster list
+  const idx=document.getElementById('cluster-index');
+  let idxHtml='';
+  secClusters.forEach((ci,i)=>{
+    const c=CLUSTERS[ci];
+    const active=ci===currentIdx;
+    idxHtml+='<div class="cidx-item'+(active?' active':'')+'" onclick="goToCluster('+ci+')">';
+    idxHtml+='<span class="cidx-num">'+(i+1)+'</span>';
+    idxHtml+='<span class="cidx-name">'+c.display_region+'</span>';
+    idxHtml+='<span class="cidx-vox">'+c.size+' vox</span>';
+    idxHtml+='<span class="cidx-rho">'+((c.peak_rho_pri>0?'+':'')+c.peak_rho_pri.toFixed(3))+'</span>';
+    idxHtml+='</div>';
+  });
+  idx.innerHTML=idxHtml;
+
+  // Scroll active item into view
+  const activeEl=idx.querySelector('.cidx-item.active');
+  if(activeEl) activeEl.scrollIntoView({block:'nearest'});
+}
+
+function buildClusterContent() {
+  const cl=CLUSTERS[currentIdx];
+  const container=document.getElementById('cluster-content');
+  const cols=SEC_COLORS[cl.section]||['#58a6ff','#1f6feb'];
+
+  container.innerHTML=`
+    <div class="header">
+      <div class="section-tag" style="color:${cols[0]};border-color:${cols[1]};background:${cols[1]}22;">${cl.section}</div>
+      <h1>${cl.display_region}</h1>
+      <div class="stats">
+        <div class="stat-box primary" style="text-align:left;min-width:190px;">
+          <div class="primary-tag">Primary &mdash; ${cl.pri_label} Peak</div>
+          <div style="font-size:13px;font-weight:700;color:#e6edf3;margin:2px 0;">${cl.display_region}</div>
+          <div style="font-size:11px;color:#f0883e;font-weight:600;">MNI (${cl.peak_mni[0].toFixed(0)}, ${cl.peak_mni[1].toFixed(0)}, ${cl.peak_mni[2].toFixed(0)})</div>
+          <div class="val" style="color:#58a6ff;margin-top:4px;">Mantel &rho; = ${cl.peak_rho_pri>0?'+':''}${cl.peak_rho_pri.toFixed(3)}</div>
+          <div class="val" style="color:#f0883e;">p-value = ${cl.peak_p_pri.toFixed(4)}</div>
+          <div style="font-size:11px;color:#8b949e;margin-top:4px;border-top:1px solid #30363d;padding-top:3px;">${cl.size} voxels (${cl.size*27} mm&sup3;)</div>
+          ${cl.peak_near_html}
+        </div>
+        <div class="stat-box secondary" style="text-align:left;min-width:190px;">
+          <div class="secondary-tag">Secondary &mdash; ${cl.sec_label} Peak</div>
+          <div style="font-size:13px;font-weight:700;color:#e6edf3;margin:2px 0;">${cl.sec_peak_display}</div>
+          <div style="font-size:11px;color:#f0883e;font-weight:600;">MNI (${cl.sec_peak_mni[0].toFixed(0)}, ${cl.sec_peak_mni[1].toFixed(0)}, ${cl.sec_peak_mni[2].toFixed(0)})</div>
+          <div class="val" style="color:#58a6ff;margin-top:4px;">Mantel &rho; = ${cl.sec_peak_rho>0?'+':''}${cl.sec_peak_rho.toFixed(3)}</div>
+          <div class="val" style="color:#f0883e;">p-value = ${cl.sec_peak_p.toFixed(4)}</div>
+          <div style="font-size:11px;color:#8b949e;margin-top:4px;border-top:1px solid #30363d;padding-top:3px;">${cl.sec_vox_summary}</div>
+          ${cl.sec_peak_near_html}
+        </div>
+      </div>
+      <div class="hint">Scroll on views to navigate &bull; Click anywhere to inspect &bull; Click cluster voxels to jump
+        &nbsp;&bull;&nbsp; <button id="zoom-btn" onclick="toggleZoom()" style="background:${zoomed?'#da363333':'#1f6feb33'};color:${zoomed?'#f85149':'#58a6ff'};border:1px solid ${zoomed?'#da3633':'#1f6feb'};border-radius:6px;padding:2px 10px;cursor:pointer;font-size:11px;font-weight:600;">${zoomed?'Zoom Out':'Zoom In'}</button>
+        &nbsp;&bull;&nbsp; <span style="color:#484f58;font-size:10px;">&#9664;&#9654; arrow keys to navigate</span>
+      </div>
+    </div>
+    <hr class="sep">
+    <div class="row-label">Nice Feedback</div>
+    <div class="view-row">
+      <div class="view-box" id="nice-axial"><canvas width="250" height="250"></canvas><div class="view-label" id="lbl-nice-axial">Axial</div></div>
+      <div class="view-box" id="nice-sagittal"><canvas width="250" height="250"></canvas><div class="view-label" id="lbl-nice-sagittal">Sagittal</div></div>
+      <div class="view-box" id="nice-coronal"><canvas width="250" height="250"></canvas><div class="view-label" id="lbl-nice-coronal">Coronal</div></div>
+    </div>
+    <hr class="sep">
+    <div class="row-label">Mean Feedback</div>
+    <div class="view-row">
+      <div class="view-box" id="mean-axial"><canvas width="250" height="250"></canvas><div class="view-label" id="lbl-mean-axial">Axial</div></div>
+      <div class="view-box" id="mean-sagittal"><canvas width="250" height="250"></canvas><div class="view-label" id="lbl-mean-sagittal">Sagittal</div></div>
+      <div class="view-box" id="mean-coronal"><canvas width="250" height="250"></canvas><div class="view-label" id="lbl-mean-coronal">Coronal</div></div>
+    </div>
+  `;
+
+  // Attach event handlers
+  for(const fb of ['nice','mean']) {
+    for(const view of ['axial','sagittal','coronal']) {
+      const el=document.getElementById(fb+'-'+view);
+      if(!el) continue;
+      el.addEventListener('wheel',e=>{
+        e.preventDefault();
+        const cl=CLUSTERS[currentIdx];
+        const d=e.deltaY>0?1:-1;
+        if(view==='axial')cz=Math.max(cl.z_lo,Math.min(cl.z_hi,cz+d));
+        else if(view==='sagittal')cx=Math.max(cl.x_lo,Math.min(cl.x_hi,cx+d));
+        else cy=Math.max(cl.y_lo,Math.min(cl.y_hi,cy+d));
+        updateViews();
+      },{passive:false});
+      el.addEventListener('click',e=>{
+        const rect=el.querySelector('canvas').getBoundingClientRect();
+        const px=e.clientX-rect.left, py=e.clientY-rect.top;
+        const si=view==='axial'?cz:view==='sagittal'?cx:cy;
+        const vox=pixelToVoxel(view,px,py,si);
+        if(!vox) return;
+        cx=vox[0];cy=vox[1];cz=vox[2];
+        updateViews();
+      });
+    }
+  }
+}
+
+function goToCluster(idx) {
+  if(idx<0||idx>=CLUSTERS.length) return;
+  currentIdx=idx;
+  zoomed=false;
+  const cl=CLUSTERS[idx];
+  cx=cl.peak_p[0]; cy=cl.peak_p[1]; cz=cl.peak_p[2];
+  buildNav();
+  buildClusterContent();
+  updateViews();
+}
+
+function goSection(secName) {
+  const clusters=SEC_CLUSTERS[secName];
+  if(clusters.length>0) goToCluster(clusters[0]);
+}
+
+function prevCluster() {
+  const cl=CLUSTERS[currentIdx];
+  const secClusters=SEC_CLUSTERS[cl.section];
+  const pos=secClusters.indexOf(currentIdx);
+  if(pos>0) goToCluster(secClusters[pos-1]);
+}
+
+function nextCluster() {
+  const cl=CLUSTERS[currentIdx];
+  const secClusters=SEC_CLUSTERS[cl.section];
+  const pos=secClusters.indexOf(currentIdx);
+  if(pos<secClusters.length-1) goToCluster(secClusters[pos+1]);
+}
+
+function toggleZoom() {
+  zoomed=!zoomed;
+  const btn=document.getElementById('zoom-btn');
+  if(btn) {
+    btn.textContent=zoomed?'Zoom Out':'Zoom In';
+    btn.style.background=zoomed?'#da363333':'#1f6feb33';
+    btn.style.color=zoomed?'#f85149':'#58a6ff';
+    btn.style.borderColor=zoomed?'#da3633':'#1f6feb';
+  }
+  updateViews();
+}
+
+// Keyboard navigation
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowLeft') prevCluster();
+  else if(e.key==='ArrowRight') nextCluster();
+});
+
+// Initialize
+goToCluster(0);
+
+
+</script>
+</body></html>
